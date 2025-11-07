@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Advanced Candlestick Pattern Matcher</title>
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap');
+    * {box-sizing:border-box; margin:0; padding:0;}
+    body {
+        font-family: 'Roboto', sans-serif;
+        background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+        color: #fff;
+        padding: 15px;
+        min-height: 100vh;
+    }
+    .container {
+        max-width: 1200px;
+        margin: auto;
+        background: rgba(255,255,255,0.05);
+        border-radius: 15px;
+        backdrop-filter: blur(12px);
+        padding: 25px;
+        box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+    }
+    h1 {
+        text-align:center;
+        margin-bottom: 25px;
+        font-size:2.2em;
+        color: #00ffcc;
+        text-shadow: 0 2px 10px rgba(0,255,204,0.5);
+    }
+    .section {
+        margin-bottom: 20px;
+        background: rgba(255,255,255,0.08);
+        border-radius:12px;
+        padding:20px;
+        transition: transform 0.2s, background 0.3s;
+    }
+    .section:hover {
+        transform: translateY(-3px);
+        background: rgba(255,255,255,0.12);
+    }
+    label {
+        display:block;
+        margin-bottom:10px;
+        font-weight:500;
+        font-size:1.05em;
+        color: #a0f0ff;
+    }
+    input[type="file"] {
+        width:100%;
+        padding:10px;
+        border:none;
+        border-radius:8px;
+        background: rgba(255,255,255,0.15);
+        color: #fff;
+        font-weight:500;
+        cursor:pointer;
+    }
+    button {
+        padding:12px 30px;
+        background: linear-gradient(45deg, #00ffcc, #0072ff);
+        border:none;
+        border-radius:50px;
+        font-weight:700;
+        font-size:1.1em;
+        cursor:pointer;
+        transition: all 0.3s;
+        display:block;
+        margin:15px auto 0 auto;
+    }
+    button:hover {
+        transform: scale(1.05);
+        box-shadow: 0 6px 20px rgba(0,255,204,0.5);
+    }
+    #results {
+        margin-top: 25px;
+        display:flex;
+        flex-wrap: wrap;
+        gap:15px;
+    }
+    .match {
+        background: rgba(255,255,255,0.08);
+        border-radius:12px;
+        padding:15px;
+        border-left: 5px solid #00ff88;
+        display:flex;
+        flex-direction:column;
+        gap:10px;
+        cursor:pointer;
+        transition: transform 0.2s;
+    width: 400px;
+    max-width: 100%;
+    }
+    .match:hover { transform: scale(1.02); }
+    .match.high { border-left-color: #00ff88; box-shadow:0 0 15px rgba(0,255,136,0.3);}
+    .match.medium { border-left-color: #ffd93d; box-shadow:0 0 15px rgba(255,217,61,0.3);}
+    .match.low { border-left-color: #ff6b6b; box-shadow:0 0 15px rgba(255,107,107,0.3);}
+    .match img {
+        max-width:100%;
+        border-radius:8px;
+        box-shadow:0 4px 12px rgba(0,0,0,0.3);
+        transition: transform 0.3s;
+    }
+    .match img:hover { transform: scale(1.05); }
+    .prediction {
+        background: rgba(255,255,255,0.1);
+        border-radius:8px;
+        padding:10px;
+        border-left:3px dashed #ffd700;
+        font-weight:500;
+    }
+    .score-bar {
+        height: 10px;
+        background: rgba(255,255,255,0.2);
+        border-radius:5px;
+        overflow:hidden;
+        margin-top:5px;
+    }
+    .score-fill {
+        height:100%;
+        background: linear-gradient(90deg, #ff6b6b, #ffd93d, #00ff88);
+        transition: width 0.5s ease;
+    }
+    .position-info {
+        font-size:0.85em;
+        color:#a0d8ff;
+    }
+    canvas { display:none; }
+
+    /* Fullscreen preview */
+    #previewOverlay {
+        position:fixed;
+        top:0; left:0;
+        width:100%; height:100%;
+        background:rgba(0,0,0,0.95);
+        display:none;
+        justify-content:center;
+        align-items:center;
+        z-index:9999;
+    }
+    #previewOverlay img {
+        max-width:90%;
+        max-height:90%;
+        border-radius:10px;
+        box-shadow:0 10px 40px rgba(0,0,0,0.7);
+        animation: fadeIn 0.3s ease-in-out;
+    }
+    #previewOverlay span {
+        position:absolute;
+        top:20px; right:30px;
+        font-size:2em;
+        color:#fff;
+        cursor:pointer;
+        font-weight:bold;
+    }
+    @keyframes fadeIn {
+        0% { opacity:0; transform:scale(0.8);}
+        100% { opacity:1; transform:scale(1);}
+    }
+
+    /* Responsive */
+    @media(max-width:768px){
+        .container { padding:15px; }
+        h1 { font-size:1.8em; }
+        .section { padding:15px; }
+        button { width:100%; }
+    }
+</style>
+</head>
+<body>
+<div class="container">
+    <h1>Advanced Candlestick Pattern Matcher</h1>
+
+    <div class="section">
+        <label for="db-folder">Database Images (Your Local Pattern Library):</label>
+        <input type="file" id="db-folder" multiple accept="image/*">
+    </div>
+
+    <div class="section">
+        <label for="query-image">Live Market Screenshot (Current Formation):</label>
+        <input type="file" id="query-image" accept="image/*">
+    </div>
+
+    <div class="section">
+        <button id="process-btn">Start Pattern Matching</button>
+    </div>
+
+    <div id="results"></div>
+</div>
+
+<!-- Fullscreen preview -->
+<div id="previewOverlay">
+    <span id="closePreview">&times;</span>
+    <img src="" alt="Preview">
+</div>
+
+<!-- OpenCV.js -->
+<script async src="https://docs.opencv.org/4.x/opencv.js" onload="onOpenCvReady();"></script>
+<script>
+let cvReady = false;
+function onOpenCvReady(){ cvReady = true; console.log("OpenCV.js ready"); }
+
+// Trend Predictions
+const trendPredictions = {
+    'bullish_engulfing': { name:'Bullish Engulfing', middle:'Strong Reversal Up – Expect 3-5 Green Candles', color:'#00ff88' },
+    'hammer': { name:'Hammer', middle:'Bottom Reversal – High Probability of Uptrend Start', color:'#00ff88' },
+    'morning_star': { name:'Morning Star', middle:'Strong Bullish Reversal – Enter Long', color:'#00ff88' },
+    'bearish_engulfing': { name:'Bearish Engulfing', middle:'Strong Reversal Down – Expect Red Candles', color:'#ff6b6b' },
+    'shooting_star': { name:'Shooting Star', middle:'Top Reversal – High Probability of Downtrend', color:'#ff6b6b' },
+    'evening_star': { name:'Evening Star', middle:'Strong Bearish Reversal – Enter Short', color:'#ff6b6b' },
+    'doji': { name:'Doji', middle:'Indecision – Wait for Confirmation', color:'#ffd93d' },
+    'spinning_top': { name:'Spinning Top', middle:'Market Hesitation – Possible Reversal Soon', color:'#ffd93d' }
+};
+
+// Simple Pattern Classification
+function classifyPattern(mat){
+    let hsv = new cv.Mat();
+    cv.cvtColor(mat,hsv,cv.COLOR_RGB2HSV);
+    let height = mat.rows, width = mat.cols;
+    let candles = [], candleWidth = width/5;
+    for(let i=0;i<5;i++){
+        let x=Math.floor(i*candleWidth+candleWidth*0.3);
+        let y=height/2;
+        let pixel=hsv.ucharPtr(y,x), hue=pixel[0];
+        let isGreen=hue>60&&hue<90, isRed=hue<15||hue>165;
+        let bodyTop=y, bodyBottom=y;
+        for(let dy=0;dy<height/2;dy++){
+            let p1=hsv.ucharPtr(y-dy,x)[0], p2=hsv.ucharPtr(y+dy,x)[0];
+            if(p1!==hue){ bodyTop=y-dy; break;}
+            if(p2!==hue){ bodyBottom=y+dy; break;}
+        }
+        candles.push({isGreen,isRed,bodyHeight:bodyBottom-bodyTop});
+    }
+    hsv.delete();
+    if(candles[3].isRed && candles[4].isGreen && candles[4].bodyHeight>candles[3].bodyHeight*1.5) return 'bullish_engulfing';
+    if(candles[3].isGreen && candles[4].isRed && candles[4].bodyHeight>candles[3].bodyHeight*1.5) return 'bearish_engulfing';
+    if(candles[4].bodyHeight<height*0.2 && (candles[4].isGreen||candles[4].isRed)) return candles[4].isGreen?'hammer':'shooting_star';
+    return 'doji';
+}
+
+// Image to Mat
+async function loadImageToMat(file){
+    return new Promise((resolve,reject)=>{
+        const img=new Image();
+        img.onload=()=>{
+            const mat=cv.imread(img);
+            if(mat.cols>1200){ let dsize=new cv.Size(1200, mat.rows*1200/mat.cols); let resized=new cv.Mat(); cv.resize(mat,resized,dsize); mat.delete(); resolve(resized);} 
+            else resolve(mat);
+        };
+        img.onerror=reject;
+        img.src=URL.createObjectURL(file);
+    });
+}
+
+// Process Button
+document.getElementById('process-btn').addEventListener('click', async ()=>{
+    if(!cvReady){ alert('OpenCV.js is loading...'); return;}
+    const dbFiles=document.getElementById('db-folder').files;
+    const queryFile=document.getElementById('query-image').files[0];
+    const resultsDiv=document.getElementById('results');
+    if(!queryFile||dbFiles.length===0){ alert('Select both database & query images'); return;}
+
+    resultsDiv.innerHTML='<h2 style="text-align:center;">Analyzing Patterns...</h2>';
+    const template=await loadImageToMat(queryFile);
+    let matches=[];
+    for(let file of dbFiles){
+        const src=await loadImageToMat(file);
+        let result=new cv.Mat(), mask=new cv.Mat();
+        cv.matchTemplate(src, template, result, cv.TM_CCOEFF_NORMED, mask);
+        let minMax=cv.minMaxLoc(result), score=minMax.maxVal;
+        if(score>=0.30){
+            let pos=minMax.maxLoc;
+            let color=new cv.Scalar(0,255,255);
+            let pt1=new cv.Point(pos.x,pos.y), pt2=new cv.Point(pos.x+template.cols,pos.y+template.rows);
+            cv.rectangle(src,pt1,pt2,color,3);
+            let matchRegion=src.roi(new cv.Rect(pos.x,pos.y,template.cols,template.rows));
+            let patternKey=classifyPattern(matchRegion);
+            let centerX=pos.x+template.cols/2;
+            let trendPos=centerX>src.cols*0.3 && centerX<src.cols*0.7?'middle':centerX<src.cols*0.3?'early':'late';
+            let prediction=trendPredictions[patternKey]||trendPredictions['doji'];
+            const canvas=document.createElement('canvas'); cv.imshow(canvas,src);
+            matches.push({fileName:file.name,score,imgUrl:canvas.toDataURL(),pattern:prediction,position:trendPos,posX:centerX/src.cols});
+            matchRegion.delete();
+        }
+        src.delete(); result.delete(); mask.delete();
+    }
+    template.delete();
+
+    // Sort high to low & max 45
+    matches.sort((a,b)=>b.score-a.score);
+    matches=matches.slice(0,45);
+
+    // Display
+    resultsDiv.innerHTML=`<h2 style="text-align:center;">Found ${matches.length} Matches (≥30%)</h2>`;
+    if(matches.length===0){ resultsDiv.innerHTML+='<p style="text-align:center; color:#ff6b6b;">No pattern matched above 30%.</p>'; return;}
+    matches.forEach((m,idx)=>{
+        let cls=m.score>=0.7?'high':m.score<0.5?'low':'medium';
+        const div=document.createElement('div');
+        div.className=`match ${cls}`;
+        div.innerHTML=`
+            <p><strong>#${idx+1} ${m.fileName}</strong> | Match: ${(m.score*100).toFixed(1)}%</p>
+            <div class="score-bar"><div class="score-fill" style="width:${m.score*100}%"></div></div>
+            <img src="${m.imgUrl}" alt="Match">
+            <div class="prediction">
+                Pattern: <strong>${m.pattern.name}</strong><br>
+                Trend Info: <strong style="color:${m.pattern.color}">${m.pattern.middle}</strong>
+            </div>
+            <div class="position-info">Match Position: ${m.position==='middle'?'Center of Trend':m.position==='early'?'Early Stage':'Late Stage'} (X: ${(m.posX*100).toFixed(1)}%)</div>
+        `;
+        // Click to preview fullscreen
+        div.querySelector('img').addEventListener('click',()=>{ showPreview(m.imgUrl); });
+        resultsDiv.appendChild(div);
+    });
+});
+
+// Fullscreen preview
+const overlay=document.getElementById('previewOverlay');
+const overlayImg=overlay.querySelector('img');
+function showPreview(url){ overlay.style.display='flex'; overlayImg.src=url; }
+document.getElementById('closePreview').addEventListener('click',()=>{ overlay.style.display='none'; });
+overlay.addEventListener('click',e=>{ if(e.target===overlay) overlay.style.display='none'; });
+</script>
+</body>
+</html>
